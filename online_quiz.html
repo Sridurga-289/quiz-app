@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Advanced Quiz App</title>
+
+    <!-- jsPDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <style>
+        body {
+            font-family: Arial;
+            background: linear-gradient(to right, #4facfe, #00f2fe);
+            text-align: center;
+            margin: 0;
+        }
+
+        .box {
+            background: white;
+            padding: 20px;
+            width: 90%;
+            max-width: 450px;
+            margin: auto;
+            margin-top: 40px;
+            border-radius: 15px;
+            box-shadow: 0 0 15px rgba(0,0,0,0.2);
+        }
+
+        button {
+            padding: 12px;
+            margin: 8px 0;
+            width: 100%;
+            border: none;
+            background: #4facfe;
+            color: white;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        #nextBtn {
+            display: none;
+            background: black;
+        }
+
+        #quizPage, #leaderboardPage {
+            display: none;
+        }
+
+        #timer {
+            color: red;
+            font-weight: bold;
+        }
+
+        input {
+            padding: 10px;
+            width: 90%;
+            margin-bottom: 15px;
+            border-radius: 6px;
+            border: 1px solid gray;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 10px;
+            border-bottom: 1px solid #ddd;
+        }
+
+        th {
+            background: #4facfe;
+            color: white;
+        }
+    </style>
+</head>
+
+<body>
+
+<!-- START -->
+<div class="box" id="startPage">
+    <h2>🎯 Quiz App</h2>
+    <input type="text" id="username" placeholder="Enter your name">
+
+    <h3>Select Level:</h3>
+    <button onclick="setLevel('easy')">Easy</button>
+    <button onclick="setLevel('medium')">Medium</button>
+    <button onclick="setLevel('hard')">Hard</button>
+
+    <button onclick="showLeaderboard()">🏆 Leaderboard</button>
+</div>
+
+<!-- QUIZ -->
+<div class="box" id="quizPage">
+    <h3 id="welcome"></h3>
+    <p id="timer">Time: 10</p>
+    <h3 id="question"></h3>
+
+    <button onclick="selectAnswer(0)" id="opt1"></button>
+    <button onclick="selectAnswer(1)" id="opt2"></button>
+    <button onclick="selectAnswer(2)" id="opt3"></button>
+    <button onclick="selectAnswer(3)" id="opt4"></button>
+
+    <button id="nextBtn" onclick="nextQuestion()">Next</button>
+</div>
+
+<!-- LEADERBOARD -->
+<div class="box" id="leaderboardPage">
+    <h2>🏆 Leaderboard</h2>
+    <table id="leaderboardTable">
+        <tr><th>Name</th><th>Score</th></tr>
+    </table>
+    <button onclick="goHome()">Back</button>
+</div>
+
+<script>
+let username = "";
+let current = 0;
+let score = 0;
+let time = 10;
+let timer;
+let questions = [];
+
+// QUESTIONS
+const easyQ = [
+    { question: "HTML stands for?", options: ["Hyper Text Markup Language","HighText","Java","None"], answer: 0 },
+    { question: "CSS is used for?", options: ["Design","Logic","Database","None"], answer: 0 },
+    { question: "Which is browser?", options: ["Chrome","Python","SQL","Java"], answer: 0 },
+    { question: "Which tag is paragraph?", options: ["<p>","<h1>","<div>","<br>"], answer: 0 },
+    { question: "Which is markup language?", options: ["HTML","Java","C","Python"], answer: 0 }
+];
+
+const mediumQ = [
+    { question: "JS stands for?", options: ["JavaScript","JavaSource","JustScript","None"], answer: 0 },
+    { question: "Which is DB?", options: ["MySQL","HTML","CSS","JS"], answer: 0 },
+    { question: "Which is backend?", options: ["Node.js","CSS","HTML","UI"], answer: 0 },
+    { question: "Which symbol for ID in CSS?", options: ["#",".","*","@"], answer: 0 },
+    { question: "Which is loop?", options: ["for","if","var","let"], answer: 0 }
+];
+
+const hardQ = [
+    { question: "Which is JS framework?", options: ["React","HTML","CSS","SQL"], answer: 0 },
+    { question: "API stands for?", options: ["Application Programming Interface","App Program","Apply Interface","None"], answer: 0 },
+    { question: "Which is NoSQL?", options: ["MongoDB","MySQL","Oracle","Postgres"], answer: 0 },
+    { question: "Which method fetch data?", options: ["fetch()","get()","load()","data()"], answer: 0 },
+    { question: "Which is version control?", options: ["Git","HTML","CSS","JS"], answer: 0 }
+];
+
+function setLevel(level) {
+    username = document.getElementById("username").value;
+
+    if (username === "") {
+        alert("Enter your name");
+        return;
+    }
+
+    if (level === "easy") questions = easyQ;
+    else if (level === "medium") questions = mediumQ;
+    else questions = hardQ;
+
+    questions.sort(() => Math.random() - 0.5);
+
+    document.getElementById("startPage").style.display = "none";
+    document.getElementById("quizPage").style.display = "block";
+
+    document.getElementById("welcome").innerText = "Good Luck, " + username;
+
+    current = 0;
+    score = 0;
+
+    loadQuestion();
+}
+
+function loadQuestion() {
+    reset();
+    document.getElementById("question").innerText = questions[current].question;
+
+    for (let i = 0; i < 4; i++) {
+        document.getElementById("opt" + (i+1)).innerText = questions[current].options[i];
+    }
+
+    startTimer();
+}
+
+function reset() {
+    document.getElementById("nextBtn").style.display = "none";
+
+    for (let i = 1; i <= 4; i++) {
+        let btn = document.getElementById("opt" + i);
+        btn.style.background = "#4facfe";
+        btn.disabled = false;
+    }
+}
+
+function selectAnswer(index) {
+    clearInterval(timer);
+
+    let correct = questions[current].answer;
+
+    for (let i = 0; i < 4; i++) {
+        let btn = document.getElementById("opt" + (i+1));
+        btn.disabled = true;
+
+        if (i === correct) btn.style.background = "green";
+        else if (i === index) btn.style.background = "red";
+    }
+
+    if (index === correct) score++;
+
+    document.getElementById("nextBtn").style.display = "block";
+}
+
+function nextQuestion() {
+    current++;
+    if (current < questions.length) loadQuestion();
+    else showResult();
+}
+
+function startTimer() {
+    time = 10;
+    document.getElementById("timer").innerText = "Time: " + time;
+
+    timer = setInterval(() => {
+        time--;
+        document.getElementById("timer").innerText = "Time: " + time;
+
+        if (time === 0) {
+            clearInterval(timer);
+
+            for (let i = 1; i <= 4; i++) {
+                document.getElementById("opt" + i).disabled = true;
+            }
+
+            document.getElementById("nextBtn").style.display = "block";
+        }
+    }, 1000);
+}
+
+// SAVE SCORE
+function saveScore() {
+    let data = JSON.parse(localStorage.getItem("leaderboard")) || [];
+    data.push({ name: username, score: score });
+    data.sort((a,b) => b.score - a.score);
+    localStorage.setItem("leaderboard", JSON.stringify(data.slice(0,10)));
+}
+
+function showResult() {
+    saveScore();
+
+    document.getElementById("quizPage").innerHTML =
+        "<h2>🎉 Congrats " + username + "</h2>" +
+        "<h3>Score: " + score + "/" + questions.length + "</h3>" +
+        "<button onclick='downloadCertificate()'>Download Certificate</button>" +
+        "<button onclick='showLeaderboard()'>Leaderboard</button>" +
+        "<button onclick='location.reload()'>Restart</button>";
+}
+
+// LEADERBOARD
+function showLeaderboard() {
+    document.getElementById("startPage").style.display = "none";
+    document.getElementById("quizPage").style.display = "none";
+    document.getElementById("leaderboardPage").style.display = "block";
+
+    let data = JSON.parse(localStorage.getItem("leaderboard")) || [];
+    let table = document.getElementById("leaderboardTable");
+
+    table.innerHTML = "<tr><th>Name</th><th>Score</th></tr>";
+
+    data.forEach(item => {
+        table.innerHTML += `<tr><td>${item.name}</td><td>${item.score}</td></tr>`;
+    });
+}
+
+function goHome() {
+    location.reload();
+}
+
+// 🎓 HACKERRANK STYLE CERTIFICATE
+function downloadCertificate() {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+
+    const pageWidth = doc.internal.pageSize.getWidth();
+
+    // Background
+    doc.setFillColor(245,245,245);
+    doc.rect(0,0,210,297,"F");
+
+    // Borders
+    doc.setDrawColor(200,200,200);
+    doc.setLineWidth(2);
+    doc.rect(8,8,194,281);
+
+    doc.setDrawColor(220,220,220);
+    doc.setLineWidth(1);
+    doc.rect(12,12,186,273);
+
+    // Logo circle
+    doc.setFillColor(0,0,0);
+    doc.circle(pageWidth/2,35,10,"F");
+    doc.setTextColor(255,255,255);
+    doc.setFontSize(12);
+    doc.text("Q", pageWidth/2,38,{align:"center"});
+
+    // Title
+    doc.setFont("times","bold");
+    doc.setFontSize(26);
+    doc.setTextColor(30,30,30);
+    doc.text("Certificate of Accomplishment", pageWidth/2,65,{align:"center"});
+
+    // Course bar
+    doc.setFillColor(40,40,60);
+    doc.rect(55,75,100,10,"F");
+    doc.setTextColor(255,255,255);
+    doc.setFontSize(12);
+    doc.text("QUIZ PROGRAM", pageWidth/2,82,{align:"center"});
+
+    // Presented to
+    doc.setTextColor(120,120,120);
+    doc.setFontSize(10);
+    doc.text("PRESENTED TO", pageWidth/2,100,{align:"center"});
+
+    // Name
+    doc.setFont("times","italic");
+    doc.setFontSize(24);
+    doc.setTextColor(50,50,50);
+    doc.text(username.toUpperCase(), pageWidth/2,120,{align:"center"});
+
+    // Line
+    doc.line(40,125,170,125);
+
+    // Description
+    doc.setFont("times","normal");
+    doc.setFontSize(12);
+    doc.setTextColor(80,80,80);
+    doc.text("has successfully completed the Quiz Certification Program", pageWidth/2,140,{align:"center"});
+
+    // Date
+    let date = new Date().toLocaleDateString();
+    doc.text("Earned on: " + date, 20, 260);
+
+    // Signature
+    doc.line(140,250,190,250);
+    doc.text("Authorized Signature", 145,260);
+
+    doc.save(username + "_certificate.pdf");
+}
+</script>
+
+</body>
+</html>
